@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Starter</title>
+<title>Execute</title>
 <style>
 body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px 16px;background:#111;color:#eee}
 button{font:inherit;padding:14px 18px;border-radius:10px;border:0;background:#4a7cff;color:#fff;width:100%;margin:8px 0}
@@ -9,14 +9,16 @@ button.sec{background:#333}
 input{font:inherit;padding:10px;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee}
 #msg{min-height:1.5em;margin-top:12px;color:#9ad}
 </style></head><body>
-<h2>Starter</h2>
-<button id="run">Run CommandLineStarter</button>
+<h2>Execute</h2>
+<button id="run">Goonomicon</button>
 <div id="msg"></div>
-<hr style="border-color:#333;margin:24px 0">
+<details style="margin-top:32px"><summary style="cursor:pointer;color:#888">Settings</summary>
+<div style="margin-top:12px">
 <label>Key (same one the PC listener uses)</label>
 <input id="key" autocomplete="off" spellcheck="false">
 <button class="sec" id="gen">Make a new key</button>
 <button class="sec" id="save">Save key</button>
+</div></details>
 <script>
 const NTFY='https://ntfy.sh', CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', LS='starter-key';
 const $=(i)=>document.getElementById(i), enc=new TextEncoder();
