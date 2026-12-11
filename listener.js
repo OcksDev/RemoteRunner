@@ -7,8 +7,11 @@ const fs = require('fs');
 const LOG = path.join(__dirname, 'listener.log');
 const log = (t) => { const l = new Date().toLocaleString() + '  ' + t; console.log(l); try { fs.appendFileSync(LOG, l + '\n'); } catch {} };
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
-const KEY = arg('key').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const EXE = arg('exe') || path.join(__dirname, 'CommandLineStarter.exe');
+// settings come from the command line, or from listener.cfg next to this file (written by install-startup.bat)
+const cfg = {};
+try { fs.readFileSync(path.join(__dirname, 'listener.cfg'), 'utf8').split(/\r?\n/).forEach((l) => { const i = l.indexOf('='); if (i > 0) cfg[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"|"$/g, ''); }); } catch { /* no cfg file */ }
+const KEY = (arg('key') || cfg.key || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const EXE = arg('exe') || cfg.exe || path.join(__dirname, 'CommandLineStarter.exe');
 const ARGS = ['goonomicon']; // fixed here on purpose: a message can only trigger this, never choose a command
 if (KEY.length !== 20) { log('Need --key (the 20-character key from the web page)'); process.exit(1); }
 const enc = new TextEncoder(), dec = new TextDecoder();

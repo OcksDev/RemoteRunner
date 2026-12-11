@@ -19,6 +19,8 @@ input{font:inherit;padding:10px;width:100%;box-sizing:border-box;border-radius:8
 <button class="sec" id="gen">Make a new key</button>
 <button class="sec" id="save">Save key</button>
 </div></details>
+<button class="sec" id="upd" style="margin-top:24px">Check for updates</button>
+<div id="ver" style="color:#666;font-size:.8em;text-align:center;margin-top:8px"></div>
 <script>
 const NTFY='https://ntfy.sh', CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', LS='starter-key';
 const $=(i)=>document.getElementById(i), enc=new TextEncoder();
@@ -47,5 +49,18 @@ $('run').onclick=async()=>{
     const r=await fetch(NTFY+'/'+topic,{method:'POST',body,cache:'no-store'});
     msg(r.ok?'Sent. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
   }catch(e){msg('Could not send ('+(e.message||'network')+')');}
+};
+const PAGE_VERSION='v1'; // must match the version in sw.js
+$('ver').textContent='Version '+PAGE_VERSION;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('upd').onclick=async()=>{
+  msg('Checking...');
+  try{
+    const txt=await (await fetch('sw.js',{cache:'no-store'})).text();
+    const m=txt.match(/CACHE\s*=\s*'[^']*?v(\d+)'/), latest=m?'v'+m[1]:null;
+    try{const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}catch{}
+    if(latest&&latest!==PAGE_VERSION){msg('Updating to '+latest+'...');setTimeout(()=>location.reload(),600);}
+    else msg('Up to date ('+PAGE_VERSION+').');
+  }catch(e){msg('Could not check ('+(e.message||'network')+').');}
 };
 </script></body></html>
