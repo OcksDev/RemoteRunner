@@ -43,6 +43,8 @@ $('gen').onclick=()=>{let k='';for(const x of crypto.getRandomValues(new Uint8Ar
 $('save').onclick=()=>{const k=norm($('key').value);if(!k)return msg('That is not a valid key.');try{localStorage.setItem(LS,k)}catch{}msg('Saved.');};
 $('run').onclick=async()=>{
   const k=get();if(!k)return msg('Save a key first.');
+  const btn=$('run');btn.disabled=true;btn.style.opacity='.5'; // 3 second cooldown
+  setTimeout(()=>{btn.disabled=false;btn.style.opacity='';},3000);
   msg('Sending...');
   try{
     const {topic,body}=await seal(k,{k:'run',t:Date.now()});
