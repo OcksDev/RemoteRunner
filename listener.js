@@ -19,7 +19,8 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
   const topic = 'starter-' + hex;
   const aes = await crypto.subtle.importKey('raw', await sha('starter/aes/' + KEY), 'AES-GCM', false, ['decrypt']);
   const open = async (text) => { try { const a = unb64u(text); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, aes, a.subarray(12)))); } catch { return null; } };
-  const seen = new Set(); let last = 'latest', lastRun = 0;
+  const seen = new Set(); let last = 'latest';
+  const startedAt = Date.now() / 1000; // ntfy replays the newest old message on connect: anything sent before we started is ignored
   log('Listening on topic ' + topic + '. Will run: ' + EXE + ' ' + ARGS.join(' '));
   if (!fs.existsSync(EXE) && path.isAbsolute(EXE)) log('WARNING: exe not found at ' + EXE + ' (use --exe with the full path)');
   for (;;) {
@@ -37,10 +38,10 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
           if (m.event !== 'message') continue;
           if (m.id) last = m.id;
           if (seen.has(m.id)) continue; seen.add(m.id);
+          if (m.time < startedAt) { log('ignored an old message from before startup'); continue; }
           const o = await open(m.message);
           log('message received, ' + (o ? 'decrypted ok' : 'could NOT decrypt (key mismatch?)'));
-          if (!o || o.k !== 'run' || Date.now() / 1000 - m.time > 60 || Date.now() - lastRun < 3000) continue;
-          lastRun = Date.now();
+          if (!o || o.k !== 'run' || Date.now() / 1000 - m.time > 60) continue;
           log('starting ' + EXE);
           // "start" makes Windows open a fresh console window for the program, like double-clicking it, and it runs from its own folder
           const p = process.platform === 'win32'

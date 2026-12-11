@@ -2,3 +2,5 @@ relay-token.txt
 relay-link.txt
 relay-*
 Build/
+*.log
+listener.log
