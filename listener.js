@@ -1,0 +1,46 @@
+// Runs on your PC (Node 18+). Waits for a "run" message from the web page, then starts CommandLineStarter.exe goonomicon.
+// Usage: node listener.js --key XXXX-XXXX-XXXX-XXXX-XXXX [--exe "C:\path\CommandLineStarter.exe"]
+const { webcrypto: crypto } = require('crypto');
+const { spawn } = require('child_process');
+const path = require('path');
+const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
+const KEY = arg('key').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const EXE = arg('exe') || path.join(__dirname, 'CommandLineStarter.exe');
+const ARGS = ['goonomicon']; // fixed here on purpose: a message can only trigger this, never choose a command
+if (KEY.length !== 20) { console.error('Need --key (the 20-character key from the web page)'); process.exit(1); }
+const enc = new TextEncoder(), dec = new TextDecoder();
+const sha = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t)));
+const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
+(async () => {
+  const hex = [...(await sha('starter/topic/' + KEY))].slice(0, 20).map((x) => x.toString(16).padStart(2, '0')).join('');
+  const topic = 'starter-' + hex;
+  const aes = await crypto.subtle.importKey('raw', await sha('starter/aes/' + KEY), 'AES-GCM', false, ['decrypt']);
+  const open = async (text) => { try { const a = unb64u(text); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, aes, a.subarray(12)))); } catch { return null; } };
+  const seen = new Set(); let last = 'latest', lastRun = 0;
+  console.log('Listening. Will run: ' + EXE + ' ' + ARGS.join(' '));
+  for (;;) {
+    try {
+      const r = await fetch('https://ntfy.sh/' + topic + '/json?since=' + last, { signal: AbortSignal.timeout(120000) });
+      const rd = r.body.getReader(); let buf = '';
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n'); buf = lines.pop();
+        for (const line of lines) {
+          let m; try { m = JSON.parse(line); } catch { continue; }
+          if (m.event !== 'message') continue;
+          if (m.id) last = m.id;
+          if (seen.has(m.id)) continue; seen.add(m.id);
+          const o = await open(m.message);
+          if (!o || o.k !== 'run' || Date.now() / 1000 - m.time > 60 || Date.now() - lastRun < 3000) continue;
+          lastRun = Date.now();
+          console.log(new Date().toLocaleTimeString() + ' starting');
+          const p = spawn(EXE, ARGS, { detached: true, stdio: 'ignore', windowsHide: false });
+          p.on('error', (e) => console.error('Could not start: ' + e.message));
+          p.unref();
+        }
+      }
+    } catch { /* reconnect */ }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+})();

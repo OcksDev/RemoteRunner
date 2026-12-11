@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starter</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px 16px;background:#111;color:#eee}
+button{font:inherit;padding:14px 18px;border-radius:10px;border:0;background:#4a7cff;color:#fff;width:100%;margin:8px 0}
+button.sec{background:#333}
+input{font:inherit;padding:10px;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee}
+#msg{min-height:1.5em;margin-top:12px;color:#9ad}
+</style></head><body>
+<h2>Starter</h2>
+<button id="run">Run CommandLineStarter</button>
+<div id="msg"></div>
+<hr style="border-color:#333;margin:24px 0">
+<label>Key (same one the PC listener uses)</label>
+<input id="key" autocomplete="off" spellcheck="false">
+<button class="sec" id="gen">Make a new key</button>
+<button class="sec" id="save">Save key</button>
+<script>
+const NTFY='https://ntfy.sh', CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', LS='starter-key';
+const $=(i)=>document.getElementById(i), enc=new TextEncoder();
+const norm=(t)=>{const k=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return k.length===20&&[...k].every(c=>CH.includes(c))?k:null;};
+const show=(k)=>k.match(/.{4}/g).join('-');
+const get=()=>{try{return localStorage.getItem(LS)||''}catch{return ''}};
+const msg=(t)=>{$('msg').textContent=t};
+const sha=async(t)=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(t)));
+const b64u=(b)=>{let s='';for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+async function seal(k,obj){
+  const hex=[...(await sha('starter/topic/'+k))].slice(0,20).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const aes=await crypto.subtle.importKey('raw',await sha('starter/aes/'+k),'AES-GCM',false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,enc.encode(JSON.stringify(obj))));
+  const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);
+  return {topic:'starter-'+hex,body:b64u(out)};
+}
+$('key').value=get()?show(get()):'';
+$('gen').onclick=()=>{let k='';for(const x of crypto.getRandomValues(new Uint8Array(20)))k+=CH[x&31];$('key').value=show(k);msg('New key made. Press Save, then give it to the PC listener.');};
+$('save').onclick=()=>{const k=norm($('key').value);if(!k)return msg('That is not a valid key.');try{localStorage.setItem(LS,k)}catch{}msg('Saved.');};
+$('run').onclick=async()=>{
+  const k=get();if(!k)return msg('Save a key first.');
+  msg('Sending...');
+  try{
+    const {topic,body}=await seal(k,{k:'run',t:Date.now()});
+    const r=await fetch(NTFY+'/'+topic,{method:'POST',body,cache:'no-store'});
+    msg(r.ok?'Sent. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
+  }catch(e){msg('Could not send ('+(e.message||'network')+')');}
+};
+</script></body></html>
