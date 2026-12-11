@@ -3,11 +3,14 @@
 const { webcrypto: crypto } = require('crypto');
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const LOG = path.join(__dirname, 'listener.log');
+const log = (t) => { const l = new Date().toLocaleString() + '  ' + t; console.log(l); try { fs.appendFileSync(LOG, l + '\n'); } catch {} };
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
 const KEY = arg('key').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const EXE = arg('exe') || path.join(__dirname, 'CommandLineStarter.exe');
 const ARGS = ['goonomicon']; // fixed here on purpose: a message can only trigger this, never choose a command
-if (KEY.length !== 20) { console.error('Need --key (the 20-character key from the web page)'); process.exit(1); }
+if (KEY.length !== 20) { log('Need --key (the 20-character key from the web page)'); process.exit(1); }
 const enc = new TextEncoder(), dec = new TextDecoder();
 const sha = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t)));
 const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
@@ -17,10 +20,13 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
   const aes = await crypto.subtle.importKey('raw', await sha('starter/aes/' + KEY), 'AES-GCM', false, ['decrypt']);
   const open = async (text) => { try { const a = unb64u(text); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, aes, a.subarray(12)))); } catch { return null; } };
   const seen = new Set(); let last = 'latest', lastRun = 0;
-  console.log('Listening. Will run: ' + EXE + ' ' + ARGS.join(' '));
+  log('Listening on topic ' + topic + '. Will run: ' + EXE + ' ' + ARGS.join(' '));
+  if (!fs.existsSync(EXE) && path.isAbsolute(EXE)) log('WARNING: exe not found at ' + EXE + ' (use --exe with the full path)');
   for (;;) {
     try {
       const r = await fetch('https://ntfy.sh/' + topic + '/json?since=' + last, { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) { log('ntfy.sh answered ' + r.status); throw new Error('http'); }
+      log('connected to ntfy.sh');
       const rd = r.body.getReader(); let buf = '';
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
@@ -32,15 +38,19 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
           if (m.id) last = m.id;
           if (seen.has(m.id)) continue; seen.add(m.id);
           const o = await open(m.message);
+          log('message received, ' + (o ? 'decrypted ok' : 'could NOT decrypt (key mismatch?)'));
           if (!o || o.k !== 'run' || Date.now() / 1000 - m.time > 60 || Date.now() - lastRun < 3000) continue;
           lastRun = Date.now();
-          console.log(new Date().toLocaleTimeString() + ' starting');
-          const p = spawn(EXE, ARGS, { detached: true, stdio: 'ignore', windowsHide: false });
-          p.on('error', (e) => console.error('Could not start: ' + e.message));
+          log('starting ' + EXE);
+          // "start" makes Windows open a fresh console window for the program, like double-clicking it, and it runs from its own folder
+          const p = process.platform === 'win32'
+            ? spawn('cmd.exe', ['/d', '/c', 'start', '', EXE, ...ARGS], { cwd: path.dirname(EXE), detached: true, stdio: 'ignore' })
+            : spawn(EXE, ARGS, { cwd: path.dirname(EXE), detached: true, stdio: 'ignore' });
+          p.on('error', (e) => log('Could not start: ' + e.message));
           p.unref();
         }
       }
-    } catch { /* reconnect */ }
+    } catch (e) { if (e.message !== 'http' && e.name !== 'TimeoutError') log('connection problem: ' + e.message); }
     await new Promise((r) => setTimeout(r, 1500));
   }
 })();
