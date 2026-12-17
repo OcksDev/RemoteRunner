@@ -40,7 +40,7 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
           let m; try { m = JSON.parse(line); } catch { continue; }
           if (m.event !== 'message') continue;
           if (m.id) last = m.id;
-          if (seen.has(m.id)) continue; seen.add(m.id);
+          if (seen.has(m.id) || seen.has(m.message)) continue; seen.add(m.id); seen.add(m.message); // same press sent twice only runs once
           if (m.time < startedAt) { log('ignored an old message from before startup'); continue; }
           const o = await open(m.message);
           log('message received, ' + (o ? 'decrypted ok' : 'could NOT decrypt (key mismatch?)'));

@@ -46,18 +46,21 @@ $('run').onclick=async()=>{
   const btn=$('run');btn.disabled=true;btn.style.opacity='.5'; // 3 second cooldown
   setTimeout(()=>{btn.disabled=false;btn.style.opacity='';},3000);
   msg('Sending...');
+  let topic,body;
   try{
-    const {topic,body}=await seal(k,{k:'run',t:Date.now()});
+    ({topic,body}=await seal(k,{k:'run',t:Date.now()}));
     const r=await fetch(NTFY+'/'+topic,{method:'POST',body,cache:'no-store'});
     msg(r.ok?'Sent. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
   }catch(e){
-    // find out whether this phone can reach ntfy.sh at all
-    let up=false;
-    try{await fetch(NTFY+'/v1/health',{mode:'no-cors',cache:'no-store'});up=true;}catch{}
-    msg('Could not send ('+(e.message||'network')+'). '+(up?'ntfy.sh is reachable, so try again in a minute.':'This phone cannot reach ntfy.sh. Try switching Wi-Fi/mobile data, and turn off VPN or ad blockers.'));
+    if(!body)return msg('Could not prepare the message ('+e.message+').');
+    // backup route: ntfy also accepts a plain GET to publish
+    try{
+      const r=await fetch(NTFY+'/'+topic+'/publish?message='+body,{cache:'no-store'});
+      msg(r.ok?'Sent by the backup route. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
+    }catch(e2){msg('Both send routes failed (POST: '+e.message+', GET: '+e2.message+').');}
   }
 };
-const PAGE_VERSION='v3'; // must match the version in sw.js
+const PAGE_VERSION='v4'; // must match the version in sw.js
 $('ver').textContent='Version '+PAGE_VERSION;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('upd').onclick=async()=>{

@@ -1,5 +1,5 @@
 // Bump this version (and PAGE_VERSION in index.html to match) whenever you change the app.
-const CACHE = 'Execute - v3';
+const CACHE = 'Execute - v4';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (e) => {
