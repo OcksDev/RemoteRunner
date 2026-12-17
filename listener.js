@@ -26,14 +26,21 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
   const startedAt = Date.now() / 1000; // ntfy replays the newest old message on connect: anything sent before we started is ignored
   log('Listening on topic ' + topic + '. Will run: ' + EXE + ' ' + ARGS.join(' '));
   if (!fs.existsSync(EXE) && path.isAbsolute(EXE)) log('WARNING: exe not found at ' + EXE + ' (use --exe with the full path)');
+  let wait = 5000; // pause before reconnecting, doubles after each quick failure (max 5 minutes)
   for (;;) {
+    const began = Date.now();
+    const ctl = new AbortController();
+    let idle; // only give up on a connection that has gone silent (the server sends a keepalive about every 45s)
+    const alive = () => { clearTimeout(idle); idle = setTimeout(() => ctl.abort(), 150000); };
     try {
-      const r = await fetch('https://ntfy.envs.net/' + topic + '/json?since=' + last, { signal: AbortSignal.timeout(120000) });
+      alive();
+      const r = await fetch('https://ntfy.envs.net/' + topic + '/json?since=' + last, { signal: ctl.signal });
       if (!r.ok) { log('ntfy.envs.net answered ' + r.status); throw new Error('http'); }
       log('connected to ntfy.envs.net');
       const rd = r.body.getReader(); let buf = '';
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
+        alive();
         buf += dec.decode(value, { stream: true });
         const lines = buf.split('\n'); buf = lines.pop();
         for (const line of lines) {
@@ -54,7 +61,10 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
           p.unref();
         }
       }
-    } catch (e) { if (e.message !== 'http' && e.name !== 'TimeoutError') log('connection problem: ' + e.message); }
-    await new Promise((r) => setTimeout(r, 1500));
+    } catch (e) { if (e.message !== 'http') log('connection problem: ' + (e.name === 'AbortError' ? 'connection went silent' : e.message)); }
+    clearTimeout(idle);
+    if (Date.now() - began > 60000) wait = 5000;
+    await new Promise((r) => setTimeout(r, wait));
+    wait = Math.min(wait * 2, 300000);
   }
 })();
