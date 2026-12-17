@@ -53,14 +53,14 @@ $('run').onclick=async()=>{
     msg(r.ok?'Sent. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
   }catch(e){
     if(!body)return msg('Could not prepare the message ('+e.message+').');
-    // backup route: ntfy also accepts a plain GET to publish
+    // backup route: send without asking to read the reply ('no-cors'), so the browser does not need CORS approval
     try{
-      const r=await fetch(NTFY+'/'+topic+'/publish?message='+body,{cache:'no-store'});
-      msg(r.ok?'Sent by the backup route. The PC should start it in a moment.':'ntfy.sh answered '+r.status);
-    }catch(e2){msg('Both send routes failed (POST: '+e.message+', GET: '+e2.message+').');}
+      await fetch(NTFY+'/'+topic,{method:'POST',body,mode:'no-cors',cache:'no-store'});
+      msg('Sent by the backup route (no reply to check). See if the PC starts it.');
+    }catch(e2){msg('Both send routes failed (normal: '+e.message+', backup: '+e2.message+').');}
   }
 };
-const PAGE_VERSION='v4'; // must match the version in sw.js
+const PAGE_VERSION='v5'; // must match the version in sw.js
 $('ver').textContent='Version '+PAGE_VERSION;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('upd').onclick=async()=>{
