@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Execute</title>
 <style>
 body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px 16px;background:#111;color:#eee}
@@ -54,7 +55,7 @@ $('run').onclick=async()=>{
 };
 // coming back with the Back button: clear the old "Sending..." text
 addEventListener('pageshow',()=>{msg('');$('run').disabled=false;$('run').style.opacity='';});
-const PAGE_VERSION='v6'; // must match the version in sw.js
+const PAGE_VERSION='v7'; // must match the version in sw.js
 $('ver').textContent='Version '+PAGE_VERSION;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('upd').onclick=async()=>{
