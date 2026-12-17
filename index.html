@@ -23,7 +23,7 @@ input{font:inherit;padding:10px;width:100%;box-sizing:border-box;border-radius:8
 <button class="sec" id="upd" style="margin-top:24px">Check for updates</button>
 <div id="ver" style="color:#666;font-size:.8em;text-align:center;margin-top:8px"></div>
 <script>
-const NTFY='https://ntfy.sh', CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', LS='starter-key';
+const NTFY='https://ntfy.envs.net', CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', LS='starter-key';
 const $=(i)=>document.getElementById(i), enc=new TextEncoder();
 const norm=(t)=>{const k=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return k.length===20&&[...k].every(c=>CH.includes(c))?k:null;};
 const show=(k)=>k.match(/.{4}/g).join('-');
@@ -58,7 +58,7 @@ $('run').onclick=async()=>{
 };
 // coming back with the Back button: clear the old "Sending..." text
 addEventListener('pageshow',()=>{msg('');$('run').disabled=false;$('run').style.opacity='';});
-const PAGE_VERSION='v8'; // must match the version in sw.js
+const PAGE_VERSION='v9'; // must match the version in sw.js
 $('ver').textContent='Version '+PAGE_VERSION;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('upd').onclick=async()=>{

@@ -28,9 +28,9 @@ const unb64u = (t) => Uint8Array.from(Buffer.from(String(t).trim().replace(/-/g,
   if (!fs.existsSync(EXE) && path.isAbsolute(EXE)) log('WARNING: exe not found at ' + EXE + ' (use --exe with the full path)');
   for (;;) {
     try {
-      const r = await fetch('https://ntfy.sh/' + topic + '/json?since=' + last, { signal: AbortSignal.timeout(120000) });
-      if (!r.ok) { log('ntfy.sh answered ' + r.status); throw new Error('http'); }
-      log('connected to ntfy.sh');
+      const r = await fetch('https://ntfy.envs.net/' + topic + '/json?since=' + last, { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) { log('ntfy.envs.net answered ' + r.status); throw new Error('http'); }
+      log('connected to ntfy.envs.net');
       const rd = r.body.getReader(); let buf = '';
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
