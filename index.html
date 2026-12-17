@@ -49,13 +49,16 @@ $('run').onclick=async()=>{
   msg('Sending...');
   try{
     const {topic,body}=await seal(k,{k:'run',t:Date.now()});
-    // open the publish address directly: page requests (fetch) to ntfy.sh fail on this phone, visiting the address works
+    let r=null;
+    try{r=await fetch(NTFY+'/'+topic,{method:'POST',body,cache:'no-store'});}catch{}
+    if(r&&r.ok)return msg('Sent. The PC should start it in a moment.');
+    // backup: open the publish address directly
     location.assign(NTFY+'/'+topic+'/publish?message='+body);
   }catch(e){msg('Could not send ('+e.message+')');}
 };
 // coming back with the Back button: clear the old "Sending..." text
 addEventListener('pageshow',()=>{msg('');$('run').disabled=false;$('run').style.opacity='';});
-const PAGE_VERSION='v7'; // must match the version in sw.js
+const PAGE_VERSION='v8'; // must match the version in sw.js
 $('ver').textContent='Version '+PAGE_VERSION;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('upd').onclick=async()=>{
